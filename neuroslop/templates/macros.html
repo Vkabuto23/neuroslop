@@ -1,0 +1,22 @@
+{% macro wallet() -%}
+<section class="wallet" aria-label="Баланс">
+  <dl class="wallet-amounts">
+    <div class="wallet-primary">
+      <dt>Доступно</dt>
+      <dd data-testid="wallet-available" data-wallet="available_rub">—</dd>
+    </div>
+    <div>
+      <dt>В резерве</dt>
+      <dd data-testid="wallet-reserved" data-wallet="reserved_rub">—</dd>
+    </div>
+    <div>
+      <dt>На счёте</dt>
+      <dd data-testid="wallet-balance" data-wallet="balance_rub">—</dd>
+    </div>
+  </dl>
+</section>
+{%- endmacro %}
+
+{% macro back_link(href, label='К операциям') -%}
+<a class="back-link" href="{{ href }}"><span aria-hidden="true">←</span> {{ label }}</a>
+{%- endmacro %}

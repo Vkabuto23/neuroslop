@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block main %}
+<div class="page-head">
+  <div>
+    <h1>Ключи и подключение</h1>
+    <p>Используйте ключ Нейрослопа в своём приложении.</p>
+  </div>
+  <button id="open-key-dialog" class="button button-primary" type="button" disabled><span aria-hidden="true">+</span> Создать ключ</button>
+</div>
+<section aria-label="Ваши ключи">
+  <p id="keys-state" class="panel empty-state" role="status">Загружаем ключи…</p>
+  <ul id="keys-list" class="key-list" data-testid="keys-list" hidden></ul>
+</section>
+<section class="api-section" aria-labelledby="connect-heading">
+  <div class="section-head">
+    <div>
+      <h2 id="connect-heading">Подключение к API</h2>
+      <p class="subtle">Метод чата совместим с текстовыми запросами OpenAI.</p>
+    </div>
+  </div>
+  <div class="panel panel-padding api-address">
+    <div>
+      <span class="label-text subtle">Адрес API</span>
+      <code id="api-address" tabindex="0"></code>
+    </div>
+    <button id="copy-address" class="button button-secondary button-small" type="button">Копировать адрес</button>
+  </div>
+  <div class="api-example">
+    <div class="api-example-head">
+      <span class="mono">POST /v1/chat/completions</span>
+      <button id="copy-example" type="button" class="button button-small button-on-dark">Копировать запрос</button>
+    </div>
+    <pre tabindex="0"><code id="api-example"></code></pre>
+    <p>Укажите свой ключ в переменной <code>NEUROSLOP_API_KEY</code>.</p>
+  </div>
+</section>
+<dialog id="key-dialog" class="dialog" aria-labelledby="key-dialog-title">
+  <form id="key-form" class="dialog-inner form-stack" method="post">
+    <h2 id="key-dialog-title">Создать API-ключ</h2>
+    <div class="field">
+      <label for="key-name">Название ключа</label>
+      <input id="key-name" name="name" type="text" maxlength="80" placeholder="Локальное приложение" required>
+    </div>
+    <label id="key-live-label" class="check-row" hidden>
+      <input id="key-live" name="allow_live" type="checkbox">
+      Разрешить платные запросы OpenRouter
+    </label>
+    <p id="key-form-error" class="notice notice-error" data-testid="operation-error" role="alert" hidden></p>
+    <div class="form-actions">
+      <button class="button button-primary" type="submit">Сгенерировать ключ</button>
+      <button id="cancel-key" class="button button-quiet" type="button">Отмена</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="secret-dialog" class="dialog" aria-labelledby="secret-title">
+  <div class="dialog-inner">
+    <h2 id="secret-title">Сохраните ключ сейчас</h2>
+    <p>Полное значение показано один раз. Храните его в локальных настройках приложения.</p>
+    <code id="key-secret" class="secret-value" tabindex="0" data-testid="key-secret"></code>
+    <div class="form-actions">
+      <button class="button button-primary" id="copy-key-secret" type="button">Копировать ключ</button>
+      <button class="button button-quiet" id="close-key-secret" type="button">Закрыть</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="revoke-dialog" class="dialog" aria-labelledby="revoke-title">
+  <div class="dialog-inner">
+    <h2 id="revoke-title">Отозвать ключ</h2>
+    <p id="revoke-context"></p>
+    <p id="revoke-error" class="notice notice-error" role="alert" hidden></p>
+    <div class="form-actions">
+      <button type="button" id="confirm-revoke" class="button button-danger">Подтвердить отзыв</button>
+      <button type="button" id="cancel-revoke" class="button button-quiet">Отмена</button>
+    </div>
+  </div>
+</dialog>
+{% endblock %}

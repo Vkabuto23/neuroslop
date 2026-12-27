@@ -1,0 +1,65 @@
+name: neuroslop
+
+x-image: &image
+  image: neuroslop-local:dev
+  build:
+    context: .
+
+x-healthcheck: &healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"]
+  interval: 3s
+  timeout: 3s
+  retries: 12
+
+services:
+  neuroslop:
+    <<: *image
+    command: ["uvicorn", "neuroslop.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      NEUROSLOP_DB: /data/neuroslop.sqlite3
+      NEUROSLOP_PUBLIC_URL: ${NEUROSLOP_PUBLIC_URL:-http://localhost:${NEUROSLOP_PORT:-8000}}
+      NEUROSLOP_TEST_CONTROLS: ${NEUROSLOP_TEST_CONTROLS:-1}
+      NEUROSLOP_RECONCILE_INTERVAL: ${NEUROSLOP_RECONCILE_INTERVAL:-60}
+      NEUROSLOP_RECONCILE_PAGE_SIZE: ${NEUROSLOP_RECONCILE_PAGE_SIZE:-100}
+      NEUROSLOP_KASSA_TIMEOUT: ${NEUROSLOP_KASSA_TIMEOUT:-3}
+      NEUROSLOP_ORDER_TTL: ${NEUROSLOP_ORDER_TTL:-300}
+      NEUROSLOP_DEMO_DELAY_SECONDS: ${NEUROSLOP_DEMO_DELAY_SECONDS:-1.2}
+      NEUROSLOP_CBR_MODE: ${NEUROSLOP_CBR_MODE:-auto}
+      NEUROSLOP_LIVE_ENABLED: ${NEUROSLOP_LIVE_ENABLED:-0}
+      NEUROSLOP_LIVE_API_ENABLED: ${NEUROSLOP_LIVE_API_ENABLED:-0}
+      NEUROSLOP_LIVE_BUDGET_USD: ${NEUROSLOP_LIVE_BUDGET_USD:-0}
+      NEUROSLOP_OPENROUTER_KEY_FILE: /run/neuroslop/openrouter.key
+      NEUROSLOP_PAYMENTS_MODE: ${NEUROSLOP_PAYMENTS_MODE:-local}
+      NEUROSLOP_PAYMENTS_API_URL: ${NEUROSLOP_PAYMENTS_API_URL:-}
+      NEUROSLOP_PAYMENTS_SHOP_ID: ${NEUROSLOP_PAYMENTS_SHOP_ID:-demo-shop}
+      NEUROSLOP_YOOKASSA_SECRET_FILE: /run/neuroslop/yookassa.key
+      NEUROSLOP_XKASSA_API_URL: http://xkassa:8000/v3
+    ports:
+      - "127.0.0.1:${NEUROSLOP_PORT:-8000}:8000"
+    volumes:
+      - app_data:/data
+      - type: bind
+        source: ${NEUROSLOP_SECRETS_DIR:-./.secrets}
+        target: /run/neuroslop
+        read_only: true
+    healthcheck: *healthcheck
+
+  xkassa:
+    <<: *image
+    command: ["uvicorn", "xkassa.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      XKASSA_DB: /data/xkassa.sqlite3
+      XKASSA_SHOP_ID: demo-shop
+      XKASSA_SECRET: demo-secret
+      XKASSA_PUBLIC_URL: http://localhost:${XKASSA_PORT:-8001}
+      XKASSA_WEBHOOK_URL: http://neuroslop:8000/webhooks/payments
+      XKASSA_DEMO_CONTROLS: "1"
+    ports:
+      - "127.0.0.1:${XKASSA_PORT:-8001}:8000"
+    volumes:
+      - kassa_data:/data
+    healthcheck: *healthcheck
+
+volumes:
+  app_data:
+  kassa_data:

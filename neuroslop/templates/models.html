@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block main %}
+<div class="page-head">
+  <div>
+    <h1>Текстовые модели</h1>
+    <p>Тарифы в рублях за 1 млн токенов, отдельно на вход и выход.</p>
+  </div>
+  <div class="segmented" role="group" aria-label="Режим каталога">
+    <button type="button" data-mode="demo" aria-pressed="true">Демо</button>
+    <button type="button" data-mode="live" aria-pressed="false" disabled>OpenRouter</button>
+  </div>
+</div>
+<p id="catalog-mode-note" class="notice notice-soft" hidden></p>
+<div id="catalog-state" class="panel empty-state" data-testid="catalog-state" role="status">Загружаем модели…</div>
+<button id="reload-catalog" type="button" class="button button-secondary" hidden>Обновить каталог</button>
+<section id="model-results" class="model-section" aria-label="Модели и цены" hidden>
+  <div class="table-wrap">
+    <table class="data-table model-table" data-testid="models-list">
+      <thead>
+        <tr><th scope="col">Модель</th><th scope="col">Вход</th><th scope="col">Выход</th><th scope="col">За сегодня</th><th scope="col"><span class="sr-only">Действие</span></th></tr>
+      </thead>
+      <tbody id="model-rows"></tbody>
+    </table>
+  </div>
+  <p id="catalog-rates" class="subtle catalog-rates"></p>
+</section>
+{% endblock %}

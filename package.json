@@ -1,0 +1,12 @@
+{
+  "name": "neuroslop-qa",
+  "private": true,
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:list": "playwright test --list",
+    "test:faults": "python qa/docker_faults.py"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

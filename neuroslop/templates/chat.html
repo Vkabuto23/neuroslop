@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import wallet %}
+{% block main %}
+<div class="page-head">
+  <div>
+    <h1>Новый запрос</h1>
+    <p>Выберите модель, задайте сообщение и лимит на запрос.</p>
+  </div>
+  <div class="segmented" role="group" aria-label="Режим запроса">
+    <button type="button" data-mode="demo" aria-pressed="true">Демо</button>
+    <button type="button" data-mode="live" aria-pressed="false" disabled>OpenRouter</button>
+  </div>
+</div>
+{{ wallet() }}
+<p class="notice notice-soft" id="chat-mode-note">В демо используются готовые ответы.</p>
+<div class="stack">
+  {% include 'order-panel.html' %}
+  <form id="chat-form" class="panel panel-padding form-stack" aria-label="Новый запрос" method="post">
+    <div class="form-row">
+      <div class="field">
+        <label for="chat-model">Модель</label>
+        <select id="chat-model" name="model" disabled required><option value="">Загружаем модели…</option></select>
+        <span id="chat-rates" class="field-hint">У модели отдельные тарифы на вход и выход.</span>
+      </div>
+      <div class="field">
+        <label for="chat-limit">Лимит на запрос, ₽</label>
+        <input id="chat-limit" name="limit_rub" inputmode="decimal" type="text" value="2,00" maxlength="20" required>
+        <span class="field-hint">Эта сумма резервируется на время запроса.</span>
+      </div>
+    </div>
+    <div id="live-limit-wrap" class="field" hidden>
+      <label for="live-limit">Лимит реального расхода, USD</label>
+      <input id="live-limit" name="limit_usd" inputmode="decimal" type="text" value="0,01" maxlength="20" disabled>
+      <span class="field-hint" id="live-budget-hint"></span>
+    </div>
+    <div class="field">
+      <label for="chat-message">Сообщение</label>
+      <textarea id="chat-message" name="message" rows="5" placeholder="Что вы хотите спросить у модели?" required></textarea>
+    </div>
+    <p id="chat-error" class="notice notice-error" data-testid="operation-error" role="alert" hidden></p>
+    <div class="form-actions">
+      <button id="send-chat" type="submit" class="button button-primary" disabled>Отправить в демо</button>
+      <button id="reload-models" type="button" class="button button-secondary" hidden>Обновить модели</button>
+    </div>
+  </form>
+</div>
+<dialog id="live-dialog" class="dialog" aria-labelledby="live-dialog-title">
+  <div class="dialog-inner">
+    <h2 id="live-dialog-title">Подтвердить платный запрос</h2>
+    <p>Вызов модели спишет реальные средства с ключа OpenRouter. Рубли в кабинете тестовые. Расход у провайдера возможен даже при обрыве связи.</p>
+    <dl class="detail-list">
+      <div><dt>Резерв с тестового баланса</dt><dd id="confirm-rub" class="amount"></dd></div>
+      <div><dt>Лимит реального расхода</dt><dd id="confirm-usd" class="amount"></dd></div>
+    </dl>
+    <div class="form-actions">
+      <button type="button" id="confirm-live" class="button button-primary">Отправить через OpenRouter</button>
+      <button type="button" id="cancel-live" class="button button-quiet">Вернуться в демо</button>
+    </div>
+  </div>
+</dialog>
+{% endblock %}

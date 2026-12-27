@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f6f1">
+  <title>{{ title }} · Нейрослоп</title>
+  <link rel="stylesheet" href="/static/cabinet.css">
+  <script type="module" src="/static/{{ script }}"></script>
+</head>
+<body data-page="{{ page }}"{% if record_id %} data-record-id="{{ record_id }}"{% endif %}>
+  <a class="skip-link" href="#main">К содержанию</a>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="wordmark" href="{{ '/operations' if active else '/login' }}" aria-label="Нейрослоп">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Нейрослоп</span>
+      </a>
+      {% if active %}
+      <nav class="site-nav" aria-label="Разделы кабинета">
+        {% for key, label in [('operations', 'Операции'), ('models', 'Модели'), ('chat', 'Чат'), ('keys', 'API-ключи')] %}
+        <a href="/{{ key }}"{% if key == active %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      <div class="header-actions">
+        <span class="environment" title="Баланс кабинета в тестовых рублях">Демо</span>
+        <button id="logout" type="button" class="button button-quiet button-small" hidden>Выйти</button>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  <main id="main" class="{% block main_class %}shell{% endblock %}" tabindex="-1">
+    <noscript><p class="notice notice-error">Для работы кабинета включите JavaScript в браузере.</p></noscript>
+    <p id="page-error" class="notice notice-error" role="alert" hidden></p>
+    {% block main %}{% endblock %}
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

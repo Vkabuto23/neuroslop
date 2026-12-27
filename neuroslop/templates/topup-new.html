@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import back_link %}
+{% block main %}
+{{ back_link('/operations') }}
+<div class="page-head">
+  <div>
+    <h1>Пополнить баланс</h1>
+    <p>После подтверждения оплаты сумма станет доступна для запросов.</p>
+  </div>
+</div>
+<div class="split-layout">
+  <form id="topup-form" class="panel panel-padding form-stack" method="post">
+    <div class="field">
+      <label for="topup-amount">Сумма пополнения, ₽</label>
+      <input id="topup-amount" name="amount" type="text" inputmode="decimal" value="1000" maxlength="18" class="numeric-input" required>
+    </div>
+    <div class="preset-row" aria-label="Готовые суммы">
+      {% for amount, label in [(100, '100 ₽'), (500, '500 ₽'), (1000, '1 000 ₽'), (5000, '5 000 ₽')] %}
+      <button type="button" class="button button-quiet button-small" data-amount="{{ amount }}" aria-pressed="{{ 'true' if amount == 1000 else 'false' }}">{{ label }}</button>
+      {% endfor %}
+    </div>
+    <div class="bill-line">
+      <span>К зачислению</span>
+      <strong id="topup-preview" class="amount">1 000,00 ₽</strong>
+    </div>
+    <p id="topup-error" class="notice notice-error" data-testid="operation-error" role="alert" hidden></p>
+    <button type="submit" class="button button-primary full-width">Перейти к оплате</button>
+  </form>
+  <aside class="side-note">
+    <h2>Как пройдёт оплата</h2>
+    <p>Откроется отдельная форма оператора <span data-operator-name>X касса</span>. После оплаты можно вернуться к той же заявке и проверить её статус.</p>
+    <div class="notice notice-soft">В демостенде используются тестовые карты. Настоящие деньги не нужны.</div>
+  </aside>
+</div>
+{% endblock %}

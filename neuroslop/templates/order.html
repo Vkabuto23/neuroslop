@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import back_link, wallet %}
+{% block main %}
+{{ back_link('/operations') }}
+<div class="page-head">
+  <div>
+    <h1>Детали заказа</h1>
+    <p>Статус, фактические токены и расчёт по зафиксированному тарифу.</p>
+  </div>
+</div>
+{{ wallet() }}
+<p id="order-loading" class="panel empty-state" role="status">Загружаем заказ…</p>
+{% include 'order-panel.html' %}
+{% endblock %}

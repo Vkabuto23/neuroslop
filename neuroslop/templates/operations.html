@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import wallet %}
+{% block main %}
+<div class="page-head">
+  <div>
+    <h1>История операций</h1>
+    <p>Тестовые пополнения и расходы по запросам к моделям.</p>
+  </div>
+  <a href="/topups/new" class="button button-primary"><span aria-hidden="true">+</span> Пополнить</a>
+</div>
+{{ wallet() }}
+<section class="history-section" aria-labelledby="history-heading">
+  <div class="section-head">
+    <div>
+      <h2 id="history-heading">Операции</h2>
+      <p class="subtle" id="history-count" aria-live="polite">Загружаем историю…</p>
+    </div>
+    <button id="clear-filters" type="button" class="button button-quiet button-small" hidden>Сбросить фильтры</button>
+  </div>
+  <div class="filter-row">
+    <div class="field field-compact">
+      <label for="filter-kind">Тип операции</label>
+      <select id="filter-kind">
+        <option value="">Все операции</option>
+        <option value="topup">Пополнения</option>
+        <option value="order">Запросы к моделям</option>
+      </select>
+    </div>
+    <div class="field field-compact">
+      <label for="filter-model">Модель</label>
+      <select id="filter-model"><option value="">Все модели</option></select>
+    </div>
+    <div class="field field-compact">
+      <label for="filter-source">Источник</label>
+      <select id="filter-source">
+        <option value="">Все источники</option>
+        <option value="reconcile">Сверка</option>
+        <option value="webhook">Уведомление X касса</option>
+        <option value="chat">Чат</option>
+        <option value="api">API</option>
+      </select>
+    </div>
+  </div>
+  <div id="history-state" class="panel empty-state" role="status">Загружаем операции…</div>
+  <ol id="history-list" class="history-list" data-testid="history-list" aria-label="Операции по счёту" hidden></ol>
+</section>
+{% endblock %}

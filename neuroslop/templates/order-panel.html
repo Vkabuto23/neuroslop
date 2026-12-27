@@ -1,0 +1,53 @@
+<section id="order-panel" class="panel detail-panel" data-testid="order-panel" aria-labelledby="order-heading" hidden>
+  <div class="panel-padding">
+    <div class="detail-heading">
+      <div>
+        <h2 id="order-heading">Заказ</h2>
+        <p class="subtle" id="order-meta"></p>
+      </div>
+      <span id="order-status" class="status" data-testid="order-status" role="status">—</span>
+    </div>
+    <p id="order-message" class="subtle" role="status" hidden></p>
+    <p id="order-error" class="notice notice-error" data-testid="order-error" role="alert" hidden></p>
+    <div id="order-response-wrap" class="model-response" hidden>
+      <h3>Ответ модели</h3>
+      <div id="order-response" data-testid="order-response"></div>
+    </div>
+    <div id="usage-table" class="usage-table" hidden>
+      <table class="data-table">
+        <thead>
+          <tr><th scope="col">Часть запроса</th><th scope="col">Токены</th><th scope="col">₽ за 1 млн</th><th scope="col">Стоимость</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Входные</th><td id="order-input-tokens"></td><td id="order-input-rate"></td><td id="order-input-cost" data-testid="order-input-cost"></td>
+          </tr>
+          <tr>
+            <th scope="row">Выходные</th><td id="order-output-tokens"></td><td id="order-output-rate"></td><td id="order-output-cost" data-testid="order-output-cost"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="bill-line">
+      <span>Списано с баланса</span>
+      <strong class="amount" id="order-charge" data-testid="order-charge">—</strong>
+    </div>
+    <dl class="detail-list order-facts">
+      <div><dt>Лимит запроса</dt><dd id="order-limit" class="amount"></dd></div>
+      <div id="order-hold-row" hidden><dt>Зарезервировано</dt><dd id="order-hold" class="amount"></dd></div>
+      <div id="order-rate-row" hidden><dt>Курс при отправке</dt><dd id="order-rate"></dd></div>
+      <div id="order-usd-row" hidden><dt>Расход в OpenRouter</dt><dd id="order-usd"></dd></div>
+      <div><dt>ID заказа</dt><dd id="order-id" data-testid="order-id" class="mono"></dd></div>
+    </dl>
+    <p id="order-release" class="subtle" hidden></p>
+  </div>
+  <div class="panel-footer">
+    <button id="check-order" type="button" class="button button-secondary">Проверить заказ</button>
+    {% if page == 'chat' %}
+    <a id="order-details" class="button button-quiet" hidden>Открыть расчёт</a>
+    <button id="new-order" class="button button-quiet" type="button" hidden>Новый запрос</button>
+    {% else %}
+    <a href="/operations" class="button button-quiet">Открыть историю</a>
+    {% endif %}
+  </div>
+</section>

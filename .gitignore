@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.secrets/*
+!.secrets/.gitkeep
+.venv/
+.data/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+*.sqlite3*
+node_modules/
+test-results/
+playwright-report/
+qa-artifacts/
+agent-history/

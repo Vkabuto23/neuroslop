@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import back_link, wallet %}
+{% block main %}
+{{ back_link('/operations') }}
+<div class="page-head">
+  <div>
+    <h1>Пополнение</h1>
+    <p id="payment-description" role="status">Загружаем заявку…</p>
+  </div>
+</div>
+{{ wallet() }}
+<section id="payment-panel" class="panel panel-padding detail-panel" aria-label="Сведения о пополнении" hidden>
+  <div class="detail-heading">
+    <div>
+      <span class="subtle label-text">Сумма заявки</span>
+      <div class="amount amount-large" id="payment-amount">—</div>
+    </div>
+    <span id="payment-status" class="status" data-testid="payment-status" role="status">—</span>
+  </div>
+  <dl class="detail-list">
+    <div><dt>Зачислено на счёт</dt><dd class="amount" data-testid="payment-credited" id="payment-credited">—</dd></div>
+    <div><dt>Номер заявки</dt><dd class="mono" data-testid="payment-id" id="payment-id">—</dd></div>
+    <div id="provider-id-row" hidden><dt>ID платежа у оператора</dt><dd class="mono" id="provider-id"></dd></div>
+    <div id="paid-at-row" hidden><dt>Оплачено у оператора</dt><dd id="paid-at"></dd></div>
+    <div id="credited-at-row" hidden><dt>Зачислено на баланс</dt><dd id="credited-at"></dd></div>
+    <div id="payment-source-row" hidden><dt>Источник зачисления</dt><dd id="payment-source"></dd></div>
+  </dl>
+  <p id="payment-note" class="subtle" hidden></p>
+  <p id="payment-error" class="notice notice-error" data-testid="operation-error" role="alert" hidden></p>
+</section>
+<div class="page-actions">
+  <button id="check-payment" type="button" class="button button-secondary">Проверить статус</button>
+  <a id="open-checkout" class="button button-primary" hidden>Продолжить оплату</a>
+  <a class="button button-quiet" href="/operations">Вернуться в историю</a>
+</div>
+{% endblock %}
