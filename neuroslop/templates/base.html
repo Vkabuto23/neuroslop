@@ -13,18 +13,19 @@
   <a class="skip-link" href="#main">К содержанию</a>
   <header class="site-header">
     <div class="site-header-inner">
-      <a class="wordmark" href="{{ '/operations' if active else '/login' }}" aria-label="Нейрослоп">
+      <a class="wordmark" href="{{ '/chat' if active else '/login' }}" aria-label="Нейрослоп">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
         <span>Нейрослоп</span>
       </a>
       {% if active %}
       <nav class="site-nav" aria-label="Разделы кабинета">
-        {% for key, label in [('operations', 'Операции'), ('models', 'Модели'), ('chat', 'Чат'), ('keys', 'API-ключи')] %}
+        {% for key, label in [('chat', 'Чат'), ('models', 'Модели'), ('keys', 'API-ключи'), ('operations', 'Операции')] %}
         <a href="/{{ key }}"{% if key == active %} aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
       </nav>
       <div class="header-actions">
-        <span class="environment" title="Баланс кабинета в тестовых рублях">Демо</span>
+        <span class="header-wallet" aria-label="Доступный тестовый баланс"><span>Доступно</span> <strong data-wallet="available_rub">—</strong></span>
+        <a href="/topups/new" class="button button-primary button-small">Пополнить</a>
         <button id="logout" type="button" class="button button-quiet button-small" hidden>Выйти</button>
       </div>
       {% endif %}

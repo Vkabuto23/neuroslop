@@ -10,6 +10,9 @@ function prepareTopup(user) {
   const error = byId("topup-error");
   const presets = [...document.querySelectorAll("[data-amount]")];
   const storageKey = "ns:topup-attempt:" + user.id;
+  const operator = user.operator_name === "ЮKassa" ? "ЮKassa" : "X кассу";
+  const submitLabel = "Перейти в " + operator;
+  writeText(submit, submitLabel);
   let attempt = readSession(storageKey);
   let submitting = false;
   if (attempt?.amount) field.value = attempt.amount.replace(".", ",");
@@ -58,8 +61,11 @@ function prepareTopup(user) {
         return;
       }
       saveSession(storageKey, null);
-      const checkout = payment.status === "pending" && safeCheckout(payment.confirmation_url);
-      location.assign(checkout || "/topups/" + encodeURIComponent(payment.id));
+      const requestPage = new URL("/topups/" + encodeURIComponent(payment.id), location.origin);
+      if (payment.status === "pending" && safeCheckout(payment.confirmation_url)) {
+        requestPage.searchParams.set("checkout", "1");
+      }
+      location.assign(requestPage);
       navigating = true;
     } catch (failure) {
       showError(failure, error);
@@ -67,7 +73,7 @@ function prepareTopup(user) {
       if (!navigating) {
         submit.disabled = false;
         submitting = false;
-        submit.textContent = "Перейти к оплате";
+        submit.textContent = submitLabel;
       }
     }
   });
@@ -82,6 +88,13 @@ function trackPayment(user) {
   let timer;
   let loading = false;
   let latest;
+  const requestPage = new URL(location.href);
+  let openOnLoad = requestPage.searchParams.get("checkout") === "1";
+  if (openOnLoad) {
+    // Returning with Back should show the saved request and its link without redirecting again.
+    requestPage.searchParams.delete("checkout");
+    history.replaceState(null, "", requestPage);
+  }
 
   function optional(id, value) {
     writeText(byId(id), value);
@@ -101,14 +114,17 @@ function trackPayment(user) {
     optional("credited-at", payment.credited_at ? dateTime(payment.credited_at) : "");
     optional("payment-source", { reconcile: "Сверка", webhook: "Уведомление " + name }[payment.source] || "");
     const waiting = pending.has(payment.status);
-    const link = waiting && safeCheckout(payment.confirmation_url);
+    const link = payment.status === "pending" && safeCheckout(payment.confirmation_url);
     checkout.hidden = !link;
     if (link) checkout.href = link;
     else checkout.removeAttribute("href");
+    message(byId("checkout-origin"), link ? "Шлюз оплаты · " + new URL(link).host : "");
 
     if (waiting) {
       writeText(description, "Зачислим сумму, когда " + name + " подтвердит оплату.");
-      message(byId("payment-note"), "Статус обновится автоматически. Повторно платить не нужно.");
+      message(byId("payment-note"), link
+        ? "Если вы ещё не оплатили, откройте форму по ссылке этой заявки."
+        : "Статус обновится автоматически. Повторно платить не нужно.");
     } else if (payment.status === "credited") {
       writeText(description, "Деньги уже доступны на тестовом балансе.");
       message(byId("payment-note"), "");
@@ -121,6 +137,7 @@ function trackPayment(user) {
       message(byId("payment-note"), "");
     }
     message(byId("payment-error"), "");
+    return link;
   }
 
   async function refresh(manual = false) {
@@ -131,8 +148,15 @@ function trackPayment(user) {
     let keepChecking = true;
     try {
       const payment = await api("/api/topups/" + encodeURIComponent(recordId));
-      render(payment);
+      const link = render(payment);
       keepChecking = pending.has(payment.status);
+      if (openOnLoad) {
+        openOnLoad = false;
+        if (link) {
+          location.assign(link);
+          return;
+        }
+      }
       await updateWallet();
       if (manual) toast("Статус проверен");
     } catch (failure) {

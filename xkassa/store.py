@@ -135,8 +135,10 @@ class Store:
             raise APIError(404, "Payment not found")
         return row
 
-    @staticmethod
-    def payment_object(row: sqlite3.Row) -> dict:
+    def confirmation_url(self, payment_id: str) -> str:
+        return f"{self.config.public_url.rstrip('/')}/checkout/{payment_id}"
+
+    def payment_object(self, row: sqlite3.Row) -> dict:
         succeeded = row["status"] == "succeeded"
         result = {
             "id": row["id"],
@@ -154,7 +156,8 @@ class Store:
         if row["status"] == "pending":
             result["confirmation"] = {
                 "type": "redirect",
-                "confirmation_url": row["confirmation_url"],
+                # GET advertises the current address. POST replays use their original snapshot.
+                "confirmation_url": self.confirmation_url(row["id"]),
             }
         if row["captured_at"] is not None:
             result["captured_at"] = iso_time(row["captured_at"])
@@ -202,7 +205,7 @@ class Store:
                 return json.loads(prior["initial_response"])
 
             payment_id = str(uuid4())
-            checkout_url = f"{self.config.public_url.rstrip('/')}/checkout/{payment_id}"
+            checkout_url = self.confirmation_url(payment_id)
             db.execute(
                 """INSERT INTO payments
                    (id, shop_id, amount_minor, status, created_at, return_url,

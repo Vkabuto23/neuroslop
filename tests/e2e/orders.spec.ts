@@ -34,7 +34,7 @@ test("P12 · Каталог, ставки и выбор модели", async ({ 
     url.searchParams.get("model") === "slop/text");
   await expect(page.getByRole("combobox", { name: "Модель" })).toHaveValue("slop/text");
   await expect(page.getByLabel("Лимит на запрос, ₽")).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Отправить в демо" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Отправить", exact: true })).toBeVisible();
 });
 
 test("P13 · Резерв и детали списания", async ({ page }) => {
@@ -177,10 +177,7 @@ test("P16 · Обрыв и автоматическое истечение ре�
   }
 });
 
-test("P17 · Предупреждение о реальном расходе с UI-фикстурой", async ({ page }) => {
-  await register(page.request);
-  await fund(page.request, "1000");
-  // Only UI preflight is simulated. A live submission cannot leave the browser.
+async function useLiveCatalogFixture(page: Page) {
   await page.route("**/api/me", async route => {
     const response = await route.fetch();
     const body = await response.json();
@@ -201,6 +198,12 @@ test("P17 · Предупреждение о реальном расходе с 
       error: null,
     }});
   });
+}
+
+test("P17 · Предупреждение о реальном расходе с UI-фикстурой", async ({ page }) => {
+  await register(page.request);
+  await fund(page.request, "1000");
+  await useLiveCatalogFixture(page);
   let blockedLiveRequests = 0;
   await page.route("**/api/chat", async route => {
     const outgoing = route.request();
@@ -214,7 +217,7 @@ test("P17 · Предупреждение о реальном расходе с 
   await page.goto("/chat");
   await page.getByRole("button", { name: "OpenRouter", exact: true }).click();
   await page.getByRole("combobox", { name: "Модель" }).selectOption("slop/live-fixture");
-  await page.getByLabel("Сообщение").fill("Только локальная проверка предупреждения");
+  await page.getByRole("textbox", { name: "Сообщение", exact: true }).fill("Только локальная проверка предупреждения");
   await page.getByLabel("Лимит на запрос, ₽").fill("2");
   const dollars = page.getByLabel("Лимит реального расхода, USD");
   const preview = page.getByRole("button", { name: "К подтверждению" });
@@ -242,7 +245,7 @@ test("P17 · Предупреждение о реальном расходе с 
   await expect(confirm).toContainText(/RUB|₽/);
   await expect(confirm).toContainText(/USD|\$/);
   await confirm.getByRole("button", { name: "Вернуться в демо" }).click();
-  await expect(page.getByRole("button", { name: "Отправить в демо" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Отправить", exact: true })).toBeVisible();
   expect(blockedLiveRequests).toBeLessThanOrEqual(1);
   expect((await history(page.request)).filter(row => row.kind === "order")).toHaveLength(0);
 });
@@ -295,7 +298,7 @@ test("P19 · Узкий экран и навигация клавиатурой"
     page.keyboard.insertText(account.password));
   await tabsTo(page, page.getByRole("button", { name: "Зарегистрироваться" }));
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/operations$/);
+  await expect(page).toHaveURL("/chat");
   await shownWallet(page, 0, 0, 0);
   await tabsTo(page, page.getByRole("link", { name: "Пополнить", exact: true }));
   await page.keyboard.press("Enter");
@@ -343,5 +346,114 @@ test("P20 · Ожидание каталога, ошибка и восстано
     await expect(page.getByRole("combobox", { name: "Модель" })).toHaveValue("slop/text");
   } finally {
     deliverError();
+  }
+});
+
+test("P23 · Два независимых запроса в одной ленте", async ({ page }) => {
+  await register(page.request);
+  await fund(page.request, "1000");
+  const messages: unknown[] = [];
+  await page.route("**/api/chat", async route => {
+    if (route.request().method() === "POST") messages.push(route.request().postDataJSON().messages);
+    await route.continue();
+  });
+  await page.goto("/");
+  await expect(page).toHaveURL("/chat");
+  await expect(page.getByRole("heading", { name: "Напишите первое сообщение" })).toBeVisible();
+  await page.getByRole("combobox", { name: "Модель" }).selectOption("slop/text");
+  const composer = page.getByRole("textbox", { name: "Сообщение", exact: true });
+  const firstQuestion = "Первое сообщение для проверки ленты";
+  const secondQuestion = "Второе сообщение с новым вопросом";
+  await composer.fill(firstQuestion);
+  const first = await sendChat(page);
+  const turns = page.getByTestId("chat-turn");
+  await expect(turns.first().getByTestId("chat-question")).toHaveText(firstQuestion);
+  await expect(turns.first().getByTestId("chat-response")).toBeVisible();
+  await money(turns.first().getByTestId("chat-charge"), 1.35);
+  await expect(composer).toHaveValue("");
+  await composer.fill(secondQuestion);
+  const second = await sendChat(page);
+  await expect(turns).toHaveCount(2);
+  await expect(turns.last().getByTestId("chat-question")).toHaveText(secondQuestion);
+  await expect(turns.last().getByTestId("chat-response")).toBeVisible();
+  await money(turns.last().getByTestId("chat-charge"), 1.35);
+  await expect(turns.first().getByRole("link", { name: "Открыть расчёт" })).toHaveAttribute("href", "/orders/" + first.id);
+  await expect(turns.last().getByRole("link", { name: "Открыть расчёт" })).toHaveAttribute("href", "/orders/" + second.id);
+  expect(messages).toEqual([[{ role: "user", content: firstQuestion }], [{ role: "user", content: secondQuestion }]]);
+  await shownWallet(page, 997.30, 0, 997.30);
+
+  await page.reload();
+  await expect(turns).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Напишите первое сообщение" })).toBeVisible();
+  await page.getByRole("link", { name: "Операции", exact: true }).click();
+  await expect(rows(page, "order")).toHaveCount(2);
+  await expect(rows(page, "order", first.id)).toHaveAttribute("data-status", "paid");
+  await expect(rows(page, "order", second.id)).toHaveAttribute("data-status", "paid");
+  await shownWallet(page, 997.30, 0, 997.30);
+});
+
+test("P24 · На мобильном экране отмена live сохраняет черновик, проверка тайм-аута безопасна", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await register(page.request);
+  await fund(page.request, "10");
+  await useLiveCatalogFixture(page);
+  let liveSubmissions = 0;
+  let demoSubmissions = 0;
+  await page.route("**/api/chat", async route => {
+    if (route.request().method() === "POST") {
+      if (route.request().postDataJSON().live) {
+        liveSubmissions++;
+        await route.abort();
+        return;
+      }
+      demoSubmissions++;
+    }
+    await route.continue();
+  });
+  await testControl(page.request, "store", "models/slop/text", { action: "timeout" });
+  try {
+    await page.goto("/chat");
+    const composer = page.getByRole("textbox", { name: "Сообщение", exact: true });
+    const draft = "Сохрани этот черновик при смене режима";
+    await composer.fill(draft);
+    await page.getByRole("button", { name: "OpenRouter", exact: true }).click();
+    await page.getByRole("combobox", { name: "Модель" }).selectOption("slop/live-fixture");
+    await page.getByLabel("Лимит на запрос, ₽").fill("2");
+    await page.getByLabel("Лимит реального расхода, USD").fill("0.10");
+    await page.getByRole("button", { name: "К подтверждению" }).click();
+    const confirm = page.getByRole("dialog", { name: "Подтвердить платный запрос" });
+    await expect(confirm).toContainText("slop/live-fixture");
+    await expect(confirm).toContainText("Резерв с тестового баланса");
+    await expect(confirm).toContainText("OpenRouter расходует реальные средства на ключе");
+    await money(confirm.locator("#confirm-rub"), 2);
+    await money(confirm.locator("#confirm-usd"), 0.1);
+    await confirm.getByRole("button", { name: "Вернуться в демо" }).click();
+    await expect(confirm).not.toBeVisible();
+    await expect(composer).toHaveValue(draft);
+    expect(liveSubmissions).toBe(0);
+    expect(demoSubmissions).toBe(0);
+
+    await page.getByRole("combobox", { name: "Модель" }).selectOption("slop/text");
+    const order = await sendChat(page);
+    const turn = page.getByTestId("chat-turn");
+    await expect(turn.getByTestId("chat-question")).toHaveText(draft);
+    await expect(turn.getByTestId("chat-status")).toHaveText("Результат уточняется");
+    await shownWallet(page, 8, 2, 10);
+    await expect(turn.getByRole("link", { name: "Открыть расчёт" })).toHaveAttribute("href", "/orders/" + order.id);
+    const readOrder = page.waitForResponse(response => response.url() === origins.store + "/api/orders/" + order.id &&
+      response.request().method() === "GET");
+    await turn.getByRole("button", { name: "Проверить заказ" }).click();
+    expect((await readOrder).status()).toBe(200);
+    await expect(page.getByText("Статус проверен", { exact: true })).toBeVisible();
+    await expect(turn).toHaveCount(1);
+    expect(liveSubmissions).toBe(0);
+    expect(demoSubmissions).toBe(1);
+    await shownWallet(page, 8, 2, 10);
+    const fitsViewport = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+    expect(await fitsViewport()).toBe(true);
+    await page.setViewportSize({ width: 320, height: 812 });
+    expect(await fitsViewport()).toBe(true);
+  } finally {
+    await testControl(page.request, "store", "models/slop/text", { action: "success" });
   }
 });

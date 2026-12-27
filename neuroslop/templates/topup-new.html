@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import back_link %}
 {% block main %}
-{{ back_link('/operations') }}
+{{ back_link('/chat', 'В чат') }}
 <div class="page-head">
   <div>
     <h1>Пополнить баланс</h1>
@@ -24,12 +24,12 @@
       <strong id="topup-preview" class="amount">1 000,00 ₽</strong>
     </div>
     <p id="topup-error" class="notice notice-error" data-testid="operation-error" role="alert" hidden></p>
-    <button type="submit" class="button button-primary full-width">Перейти к оплате</button>
+    <button type="submit" class="button button-primary full-width">Перейти в X кассу</button>
   </form>
   <aside class="side-note">
-    <h2>Как пройдёт оплата</h2>
-    <p>Откроется отдельная форма оператора <span data-operator-name>X касса</span>. После оплаты можно вернуться к той же заявке и проверить её статус.</p>
-    <div class="notice notice-soft">В демостенде используются тестовые карты. Настоящие деньги не нужны.</div>
+    <h2>Отдельная страница оплаты</h2>
+    <p>Браузер перейдёт на форму оператора <span data-operator-name>X касса</span>. После оплаты ссылка в квитанции вернёт к вашей заявке.</p>
+    <p class="notice notice-soft">Продолжить оплату можно из «Операций». Используйте тестовые карты выбранного оператора.</p>
   </aside>
 </div>
 {% endblock %}

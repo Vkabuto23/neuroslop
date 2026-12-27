@@ -1,60 +1,100 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import wallet %}
+{% block main_class %}shell chat-shell{% endblock %}
 {% block main %}
-<div class="page-head">
-  <div>
-    <h1>Новый запрос</h1>
-    <p>Выберите модель, задайте сообщение и лимит на запрос.</p>
-  </div>
-  <div class="segmented" role="group" aria-label="Режим запроса">
-    <button type="button" data-mode="demo" aria-pressed="true">Демо</button>
-    <button type="button" data-mode="live" aria-pressed="false" disabled>OpenRouter</button>
-  </div>
-</div>
-{{ wallet() }}
-<p class="notice notice-soft" id="chat-mode-note">В демо используются готовые ответы.</p>
-<div class="stack">
-  {% include 'order-panel.html' %}
-  <form id="chat-form" class="panel panel-padding form-stack" aria-label="Новый запрос" method="post">
-    <div class="form-row">
+<div class="chat-layout">
+  <section class="panel chat-workspace" aria-labelledby="chat-title">
+    <div class="chat-heading">
+      <h1 id="chat-title">Чат</h1>
+      <div class="segmented" role="group" aria-label="Режим запроса">
+        <button type="button" data-mode="demo" aria-pressed="true">Демо</button>
+        <button type="button" data-mode="live" aria-pressed="false" disabled>OpenRouter</button>
+      </div>
+    </div>
+    <div class="chat-toolbar">
       <div class="field">
         <label for="chat-model">Модель</label>
-        <select id="chat-model" name="model" disabled required><option value="">Загружаем модели…</option></select>
-        <span id="chat-rates" class="field-hint">У модели отдельные тарифы на вход и выход.</span>
+        <select id="chat-model" name="model" form="chat-form" disabled required><option value="">Загружаем модели…</option></select>
       </div>
+      <button id="reload-models" type="button" class="button button-secondary button-small" hidden>Обновить модели</button>
+      <p class="chat-rate-summary subtle" id="chat-rate-summary"></p>
+    </div>
+    <div class="chat-conversation">
+      <div id="chat-empty" class="chat-empty">
+        <h2>Напишите первое сообщение</h2>
+      </div>
+      <ol id="chat-thread" class="chat-thread" role="log" aria-label="Сообщения в этой вкладке" aria-relevant="additions text"></ol>
+    </div>
+    <form id="chat-form" class="chat-composer" aria-label="Новое сообщение" method="post">
       <div class="field">
-        <label for="chat-limit">Лимит на запрос, ₽</label>
-        <input id="chat-limit" name="limit_rub" inputmode="decimal" type="text" value="2,00" maxlength="20" required>
-        <span class="field-hint">Эта сумма резервируется на время запроса.</span>
+        <label for="chat-message" class="sr-only">Сообщение</label>
+        <textarea id="chat-message" name="message" rows="3" placeholder="Напишите сообщение…" required></textarea>
       </div>
-    </div>
-    <div id="live-limit-wrap" class="field" hidden>
-      <label for="live-limit">Лимит реального расхода, USD</label>
-      <input id="live-limit" name="limit_usd" inputmode="decimal" type="text" value="0,01" maxlength="20" disabled>
-      <span class="field-hint" id="live-budget-hint"></span>
-    </div>
-    <div class="field">
-      <label for="chat-message">Сообщение</label>
-      <textarea id="chat-message" name="message" rows="5" placeholder="Что вы хотите спросить у модели?" required></textarea>
-    </div>
-    <p id="chat-error" class="notice notice-error" data-testid="operation-error" role="alert" hidden></p>
-    <div class="form-actions">
-      <button id="send-chat" type="submit" class="button button-primary" disabled>Отправить в демо</button>
-      <button id="reload-models" type="button" class="button button-secondary" hidden>Обновить модели</button>
-    </div>
-  </form>
+      <div class="composer-controls">
+        <div class="field">
+          <label for="chat-limit">Лимит на запрос, ₽</label>
+          <input id="chat-limit" name="limit_rub" inputmode="decimal" type="text" value="2,00" maxlength="20" required>
+        </div>
+        <div id="live-limit-wrap" class="field" hidden>
+          <label for="live-limit">Лимит реального расхода, USD</label>
+          <input id="live-limit" name="limit_usd" inputmode="decimal" type="text" value="0,01" maxlength="20" disabled>
+        </div>
+        <button id="send-chat" type="submit" class="button button-primary" disabled>Отправить</button>
+      </div>
+      <p id="chat-error" class="notice notice-error" data-testid="operation-error" role="alert" hidden></p>
+      <p class="field-hint">Каждое сообщение отправляется отдельно.</p>
+    </form>
+  </section>
+  <aside class="chat-sidebar" aria-label="Модель и баланс">
+    <section class="panel chat-quote" aria-labelledby="chat-quote-heading">
+      <h2 id="chat-quote-heading">Тариф модели</h2>
+      <p id="chat-quote-model" class="chat-quote-model">—</p>
+      <p id="chat-rates" class="subtle">Цена за 1 млн токенов</p>
+      <dl class="chat-rate-list">
+        <div><dt>Вход</dt><dd class="amount" id="chat-input-rate">—</dd></div>
+        <div><dt>Выход</dt><dd class="amount" id="chat-output-rate">—</dd></div>
+      </dl>
+      <p class="field-hint" id="chat-mode-note">В демо используются готовые ответы.</p>
+      <p class="field-hint" id="live-budget-hint" hidden></p>
+    </section>
+    {{ wallet() }}
+  </aside>
 </div>
+<template id="chat-turn-template">
+  <li class="chat-turn" data-testid="chat-turn">
+    <div class="chat-user">
+      <span class="sr-only">Вы</span>
+      <p data-turn="question" data-testid="chat-question"></p>
+    </div>
+    <article class="chat-assistant" data-testid="chat-reply" aria-label="Ответ модели">
+      <div class="chat-reply-heading">
+        <strong data-turn="model"></strong>
+        <span data-turn="status" class="status" data-testid="chat-status"></span>
+      </div>
+      <p data-turn="notice" class="subtle" hidden></p>
+      <p data-turn="error" class="notice notice-error" role="alert" hidden></p>
+      <div data-turn="response" class="chat-response" data-testid="chat-response" hidden></div>
+      <div class="chat-turn-actions">
+        <span data-turn="usage" class="chat-usage subtle" hidden></span>
+        <strong data-turn="charge" data-testid="chat-charge" class="amount" hidden></strong>
+        <a data-turn="details" class="chat-details" aria-label="Открыть расчёт" hidden>Расчёт <span aria-hidden="true">↗</span></a>
+        <button data-turn="check" type="button" class="button button-secondary button-small" hidden>Проверить заказ</button>
+      </div>
+    </article>
+  </li>
+</template>
 <dialog id="live-dialog" class="dialog" aria-labelledby="live-dialog-title">
   <div class="dialog-inner">
     <h2 id="live-dialog-title">Подтвердить платный запрос</h2>
-    <p>Вызов модели спишет реальные средства с ключа OpenRouter. Рубли в кабинете тестовые. Расход у провайдера возможен даже при обрыве связи.</p>
+    <p class="notice notice-warning">OpenRouter расходует реальные средства на ключе. Рубли в кабинете тестовые. Расход возможен даже при обрыве связи.</p>
     <dl class="detail-list">
+      <div><dt>Модель</dt><dd id="confirm-model"></dd></div>
       <div><dt>Резерв с тестового баланса</dt><dd id="confirm-rub" class="amount"></dd></div>
       <div><dt>Лимит реального расхода</dt><dd id="confirm-usd" class="amount"></dd></div>
     </dl>
     <div class="form-actions">
       <button type="button" id="confirm-live" class="button button-primary">Отправить через OpenRouter</button>
-      <button type="button" id="cancel-live" class="button button-quiet">Вернуться в демо</button>
+      <button type="button" id="cancel-live" class="button button-quiet" autofocus>Вернуться в демо</button>
     </div>
   </div>
 </dialog>

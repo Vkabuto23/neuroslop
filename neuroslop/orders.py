@@ -187,6 +187,8 @@ class Orders:
         if not isinstance(model, str) or not 1 <= len(model) <= 160:
             raise Problem(400, "Укажите текстовую модель.")
         messages = parse_messages(body.get("messages"))
+        if channel == "chat" and (len(messages) != 1 or messages[0]["role"] != "user"):
+            raise Problem(400, "Из чата можно отправить одно сообщение пользователя.")
         attempt = request_key(body.get("request_id"))
         mode = "live" if body.get("live") is True else "demo"
         limit = rub_amount(body.get("limit_rub", "2"))

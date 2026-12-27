@@ -9,10 +9,6 @@
     </div>
     <p id="order-message" class="subtle" role="status" hidden></p>
     <p id="order-error" class="notice notice-error" data-testid="order-error" role="alert" hidden></p>
-    <div id="order-response-wrap" class="model-response" hidden>
-      <h3>Ответ модели</h3>
-      <div id="order-response" data-testid="order-response"></div>
-    </div>
     <div id="usage-table" class="usage-table" hidden>
       <table class="data-table">
         <thead>
@@ -43,11 +39,6 @@
   </div>
   <div class="panel-footer">
     <button id="check-order" type="button" class="button button-secondary">Проверить заказ</button>
-    {% if page == 'chat' %}
-    <a id="order-details" class="button button-quiet" hidden>Открыть расчёт</a>
-    <button id="new-order" class="button button-quiet" type="button" hidden>Новый запрос</button>
-    {% else %}
     <a href="/operations" class="button button-quiet">Открыть историю</a>
-    {% endif %}
   </div>
 </section>

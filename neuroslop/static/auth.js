@@ -14,10 +14,15 @@ function destination() {
         return url.pathname + url.search;
       }
     } catch {
-      // Invalid return paths fall back to the operation list.
+      // Invalid return paths fall back to the main chat.
     }
   }
-  return "/operations";
+  return "/chat";
+}
+
+if (next) {
+  const switchLink = byId("auth-switch-link");
+  switchLink.search = new URLSearchParams({ next: destination() });
 }
 
 form.addEventListener("submit", async (event) => {

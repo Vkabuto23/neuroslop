@@ -178,6 +178,19 @@ class OperatorTests(unittest.TestCase):
         self.assertEqual(len({result["id"] for result in rows}), 1)
         self.assertEqual(len(self.client.get("/v3/payments", auth=self.auth).json()["items"]), 1)
 
+    def test_pending_checkout_uses_public_address_after_restart(self):
+        key = "public-address"
+        original = self.create(key).json()
+        payment_id = original["id"]
+        address = "http://localhost:8031"
+        moved = create_app(replace(self.config, public_url=address), clock=self.clock, run_dispatcher=False)
+        with TestClient(moved) as client:
+            pending = client.get(f"/v3/payments/{payment_id}", auth=self.auth).json()
+            self.assertEqual(pending["confirmation"]["confirmation_url"], f"{address}/checkout/{payment_id}")
+            replay = client.post("/v3/payments", json=self.body(), auth=self.auth, headers={"Idempotence-Key": key})
+            self.assertEqual(replay.json(), original)
+            self.assertEqual(client.get(f"/checkout/{payment_id}").status_code, 200)
+
     def test_confirmed_result_and_cancellation_can_only_win_once(self):
         payment_id = self.create().json()["id"]
         methods = [(payment_id, "0001", None), (payment_id, "0002", "insufficient_funds")] * 8

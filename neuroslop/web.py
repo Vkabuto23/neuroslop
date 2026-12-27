@@ -37,7 +37,7 @@ def render(
 
 @router.get("/")
 def home() -> RedirectResponse:
-    return RedirectResponse("/operations", status_code=303)
+    return RedirectResponse("/chat", status_code=303)
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -72,7 +72,7 @@ def models(request: Request) -> HTMLResponse:
 
 @router.get("/chat", response_class=HTMLResponse)
 def chat(request: Request) -> HTMLResponse:
-    return render(request, "chat.html", "Чат", "chat", "orders.js", active="chat")
+    return render(request, "chat.html", "Чат", "chat", "chat.js", active="chat")
 
 
 @router.get("/orders/{order_id}", response_class=HTMLResponse)

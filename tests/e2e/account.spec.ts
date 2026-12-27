@@ -9,7 +9,12 @@ test("P01 · Регистрация и пустой кабинет", async ({ pa
   await secretAction("Не удалось ввести пароль тестового аккаунта", () =>
     page.getByLabel("Пароль", { exact: true }).fill(account.password));
   await page.getByRole("button", { name: "Зарегистрироваться" }).click();
-  await expect(page).toHaveURL(/\/operations$/);
+  await expect(page).toHaveURL("/chat");
+  await expect(page.getByRole("heading", { name: "Чат", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Напишите первое сообщение" })).toBeVisible();
+  await shownWallet(page, 0, 0, 0);
+  await page.getByRole("link", { name: "Операции", exact: true }).click();
+  await expect(page).toHaveURL("/operations");
   await expect(page.getByRole("heading", { name: "История операций" })).toBeVisible();
   await shownWallet(page, 0, 0, 0);
   await expect(page.getByTestId("history-row")).toHaveCount(0);
@@ -34,7 +39,7 @@ test("P02 · Ошибка входа, выход и защита", async ({ page
   await expect(password).toBeFocused();
   await secretAction("Не удалось ввести пароль тестового аккаунта", () => password.fill(account.password));
   await signIn.click();
-  await expect(page).toHaveURL(/\/operations$/);
+  await expect(page).toHaveURL("/chat");
   await page.getByRole("button", { name: "Выйти", exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/operations");

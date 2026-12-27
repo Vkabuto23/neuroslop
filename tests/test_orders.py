@@ -273,3 +273,27 @@ def test_a45_missing_header_keeps_hold_until_matching_session(stand):
         assert asyncio.run(found.resolve_manual(order["id"], "gen-found"))
         assert not asyncio.run(found.resolve_manual(order["id"], "gen-found"))
         assert read(c, order)["charged_usd"] == "0.001"
+
+
+def test_a58_chat_submissions_are_independent_while_api_accepts_explicit_messages(client, stand):
+    funded(client, stand[2])
+    first_messages = [{"role": "user", "content": "Первый вопрос"}]
+    second_messages = [{"role": "user", "content": "Другой вопрос"}]
+    explicit = first_messages + [{"role": "assistant", "content": "Тестовый ответ"}] + second_messages
+    invalid = client.post("/api/chat", json={"model": "slop/text", "messages": explicit})
+    assert invalid.status_code == 400
+    assert not client.get("/__demo/models").json()["calls"]
+
+    first = start(client, key="chat-turn-one", messages=first_messages)
+    assert wait_state(client, first, "paid")["charged_rub"] == "1.35"
+    second = start(client, key="chat-turn-two", messages=second_messages)
+    assert wait_state(client, second, "paid")["charged_rub"] == "1.35"
+    assert first["id"] != second["id"]
+    assert start(client, key="chat-turn-one", messages=first_messages)["id"] == first["id"]
+    assert client.get("/__demo/models").json()["calls"]["slop/text"] == 2
+    assert Decimal(client.get("/api/me").json()["available_rub"]) == Decimal("997.30")
+
+    key = client.post("/api/keys", json={"name": "Explicit messages"}).json()["key"]
+    answer = client.post("/v1/chat/completions", headers={"Authorization": f"Bearer {key}"},
+                         json={"model": "slop/text", "messages": explicit})
+    assert answer.status_code == 200 and answer.json()["choices"][0]["message"]["role"] == "assistant"

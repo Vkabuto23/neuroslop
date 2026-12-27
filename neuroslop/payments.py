@@ -138,12 +138,19 @@ class Payments:
 
     def view(self, row: sqlite3.Row) -> dict[str, Any]:
         amount = row["amount"]
+        local = row["scope"].startswith("local:")
+        status = row["status"]
+        checkout = None
+        if status == "pending":
+            checkout = self.verified_checkout(row["confirmation_url"], row["provider_id"], local=local)
+            if row["confirmation_url"] and not checkout:
+                status = "checking"
         return {
-            "id": row["id"], "status": row["status"], "kind": "topup",
+            "id": row["id"], "status": status, "kind": "topup",
             "amount_rub": format_units(amount),
-            "credited_rub": format_units(amount if row["status"] == "credited" else 0),
-            "confirmation_url": row["confirmation_url"], "provider_id": row["provider_id"],
-            "operator_name": "X касса" if row["scope"].startswith("local:") else "ЮKassa",
+            "credited_rub": format_units(amount if status == "credited" else 0),
+            "confirmation_url": checkout, "provider_id": row["provider_id"],
+            "operator_name": "X касса" if local else "ЮKassa",
             "source": row["source"], "reason": row["reason"], "reason_code": row["reason_code"],
             "created_at": iso_time(row["created_at"]), "paid_at": iso_time(row["paid_at"]),
             "credited_at": iso_time(row["credited_at"]),
@@ -217,16 +224,30 @@ class Payments:
                 ("Параметры платежа требуют проверки.", reason, row["id"]),
             )
 
+    def verified_checkout(self, url: Any, payment_id: str | None, *, local: bool) -> str | None:
+        if not isinstance(url, str) or not payment_id or len(url) > 4000:
+            return None
+        if any(char.isspace() or ord(char) < 32 or char == "\\" for char in url):
+            return None
+        try:
+            parsed = urlsplit(url)
+            port = parsed.port
+        except ValueError:
+            return None
+        if not parsed.hostname or parsed.username is not None or parsed.password is not None or port == 0:
+            return None
+        if local:
+            # The operator's advertised browser URL is separate from its internal API endpoint.
+            expected = f"{self.settings.xkassa_public_url.rstrip('/')}/checkout/{payment_id}"
+            return url if url == expected and parsed.scheme in {"http", "https"} else None
+        return url if parsed.scheme == "https" else None
+
     def checkout_url(self, payment: dict[str, Any]) -> str | None:
         confirm = payment.get("confirmation")
-        url = confirm.get("confirmation_url") if isinstance(confirm, dict) else None
-        if not isinstance(url, str) or len(url) > 4000:
+        if not isinstance(confirm, dict) or confirm.get("type") != "redirect":
             return None
-        parsed = urlsplit(url)
-        schemes = {"https"} if self.settings.payments_mode == "test" else {"http", "https"}
-        if parsed.scheme not in schemes or not parsed.hostname or parsed.username or parsed.password:
-            return None
-        return url
+        return self.verified_checkout(confirm.get("confirmation_url"), provider_id_of(payment.get("id")),
+                                      local=self.settings.payments_mode == "local")
 
     async def create_at_operator(self, topup_id: str) -> None:
         if topup_id in self.creating:
@@ -265,18 +286,18 @@ class Payments:
             row = conn.execute("SELECT * FROM topups WHERE id=?", (topup_id,)).fetchone()
             other = conn.execute("SELECT id FROM topups WHERE scope=? AND provider_id=?", (self.scope, payment_id)).fetchone()
             if (
-                not self.matches(payment, row) or row["provider_id"] not in (None, payment_id)
+                not row or not self.matches(payment, row) or row["provider_id"] not in (None, payment_id)
                 or (other and other["id"] != topup_id)
             ):
                 self.issue(conn, payment_id, "payment_binding_mismatch", row)
                 return
             if row["status"] in {"credited", "canceled", "conflict"}:
                 return
-            url = self.checkout_url(payment)
+            url = self.checkout_url(payment) if payment.get("status") == "pending" else None
             conn.execute(
-                """UPDATE topups SET provider_id=?, status=?, confirmation_url=COALESCE(confirmation_url,?),
+                """UPDATE topups SET provider_id=?, status=?, confirmation_url=?,
                    reason=NULL,reason_code=NULL WHERE id=?""",
-                (payment_id, "pending" if url and payment.get("status") == "pending" else "checking", url, topup_id),
+                (payment_id, "pending" if url else "checking", url, topup_id),
             )
             if payment.get("status") != "pending" or not url:
                 self.enqueue(conn, payment_id, "reconcile", topup_id, None)
@@ -312,9 +333,16 @@ class Payments:
                 )
                 return False
             if state in ("pending", "waiting_for_capture"):
+                checkout = None
+                if state == "pending":
+                    checkout = self.checkout_url(payment) or self.verified_checkout(
+                        row["confirmation_url"], payment_id, local=self.settings.payments_mode == "local",
+                    )
+                status = "pending" if checkout or state == "waiting_for_capture" else "checking"
                 conn.execute(
-                    "UPDATE topups SET status='pending',provider_id=?,confirmation_url=COALESCE(confirmation_url,?),reason=NULL,reason_code=NULL WHERE id=?",
-                    (payment_id, self.checkout_url(payment), row["id"]),
+                    """UPDATE topups SET status=?,provider_id=?,confirmation_url=?,reason=NULL,reason_code=NULL
+                       WHERE id=?""",
+                    (status, payment_id, checkout, row["id"]),
                 )
                 return False
             if state != "succeeded" or payment.get("paid") is not True:

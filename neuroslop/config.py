@@ -27,6 +27,7 @@ class Settings:
     public_url: str = "http://localhost:8000"
     payments_mode: str = "local"
     payments_url: str = "http://localhost:8001/v3"
+    xkassa_public_url: str = "http://localhost:8001"
     payments_shop: str = "demo-shop"
     payments_secret: str = "demo-secret"
     kassa_timeout: float = 3
@@ -68,6 +69,7 @@ class Settings:
             public_url=os.getenv("NEUROSLOP_PUBLIC_URL", "http://localhost:8000").rstrip("/"),
             payments_mode=mode,
             payments_url=payments_url.rstrip("/"),
+            xkassa_public_url=os.getenv("XKASSA_PUBLIC_URL", "http://localhost:8001").rstrip("/"),
             payments_shop=os.getenv("NEUROSLOP_PAYMENTS_SHOP_ID", "demo-shop"),
             payments_secret=credentials,
             kassa_timeout=float(os.getenv("NEUROSLOP_KASSA_TIMEOUT", "3")),

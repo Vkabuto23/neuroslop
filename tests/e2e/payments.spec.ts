@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   changeStoreService, composeProject, delivery, getTopup, history, xkassaPayment,
-  xkassaPayments, money, readyStore, register, returnToStore, rows, shownWallet, testControl, uiCheckout,
+  xkassaPayments, money, readyStore, register, returnToStore, rows, secretAction, shownWallet, testControl, uiCheckout,
   uiPay, wallet,
 } from "./fixtures";
 import { origins } from "./origins";
@@ -10,7 +10,7 @@ test("P06 · Неверная сумма, затем быстрый повтор
   await register(page.request);
   await page.goto("/topups/new");
   const amount = page.getByLabel("Сумма пополнения, ₽");
-  const submit = page.getByRole("button", { name: "Перейти к оплате" });
+  const submit = page.getByRole("button", { name: "Перейти в X кассу", exact: true });
   await amount.fill("");
   await submit.click();
   const invalid = page.getByTestId("operation-error").or(page.locator("input:invalid"));
@@ -170,7 +170,7 @@ test("P11 · Тайм-аут при переходе к оплате", async ({ 
   try {
     await page.goto("/topups/new");
     await page.getByLabel("Сумма пополнения, ₽").fill("34");
-    await page.getByRole("button", { name: "Перейти к оплате" }).click();
+    await page.getByRole("button", { name: "Перейти в X кассу", exact: true }).click();
     await expect(page).toHaveURL(/\/topups\/(?!new)[^/]+$/, { timeout: 12_000 });
     await expect(page.getByTestId("payment-status")).toContainText(/провер|неизвест|ожида/i);
     const id = new URL(page.url()).pathname.split("/").pop()!;
@@ -193,4 +193,83 @@ test("P11 · Тайм-аут при переходе к оплате", async ({ 
     await testControl(page.request, "xkassa", "faults", { create_delay_seconds: 0 });
     await testControl(page.request, "store", "reconcile", { enabled: true });
   }
+});
+
+test("P21 · Отдельный шлюз, чек и подтверждение после возврата", async ({ page }) => {
+  await register(page.request);
+  await testControl(page.request, "store", "reconcile", { enabled: false });
+  await testControl(page.request, "xkassa", "hooks/mode", { mode: "hold" });
+  try {
+    await page.goto("/chat");
+    await page.getByRole("link", { name: "Пополнить", exact: true }).click();
+    await page.getByLabel("Сумма пополнения, ₽").fill("1000");
+    await page.getByRole("button", { name: "Перейти в X кассу", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Оплатить пополнение" })).toBeVisible();
+    const topupId = await page.getByTestId("checkout-topup-id").innerText();
+    const paymentId = await page.getByTestId("checkout-payment-id").innerText();
+    const topup = await getTopup(page.request, topupId);
+    const payment = await xkassaPayment(page.request, paymentId);
+    expect(topup.provider_id).toBe(paymentId);
+    expect(payment.metadata.topup_id).toBe(topup.id);
+    expect(topup.confirmation_url).toBe(payment.confirmation?.confirmation_url);
+    expect(topup.confirmation_url).toBe(origins.xkassa + "/checkout/" + payment.id);
+    expect(origins.xkassa).not.toBe(origins.store);
+    await expect(page).toHaveURL(topup.confirmation_url!);
+
+    await uiPay(page);
+    await expect(page).toHaveURL(topup.confirmation_url!);
+    await expect(page.getByRole("heading", { name: "Оплата прошла" })).toBeVisible();
+    const returnUrl = origins.store + "/topups/" + topup.id;
+    await expect(page.getByRole("link", { name: "Вернуться в Нейрослоп" })).toHaveAttribute("href", returnUrl);
+    await returnToStore(page);
+    await expect(page).toHaveURL(returnUrl);
+    await money(page.getByTestId("payment-credited"), 0);
+    await expect.poll(async () => (await delivery(page.request, payment.id)).state).toBe("held");
+    expect(Number((await wallet(page.request)).available_rub)).toBe(0);
+
+    await testControl(page.request, "xkassa", "hooks/" + payment.id + "/release");
+    await expect(page.getByTestId("payment-status")).toContainText(/зачислен/i, { timeout: 15_000 });
+    await testControl(page.request, "xkassa", "hooks/" + payment.id + "/repeat", { count: 2 });
+    await expect.poll(async () => (await delivery(page.request, payment.id)).attempts
+      .map(attempt => attempt.status_code), { timeout: 18_000 }).toEqual([200, 200, 200]);
+    await page.getByRole("link", { name: "Операции", exact: true }).click();
+    await expect(rows(page, "topup")).toHaveCount(1);
+    await expect(rows(page, "topup", topup.id)).toBeVisible();
+    await shownWallet(page, 1000, 0, 1000);
+  } finally {
+    await testControl(page.request, "xkassa", "hooks/mode", { mode: "normal" });
+    await testControl(page.request, "store", "reconcile", { enabled: true });
+  }
+});
+
+test("P22 · Кнопка браузера «Назад» сохраняет тот же платёж", async ({ page }) => {
+  const account = await register(page.request);
+  const paymentId = await uiCheckout(page, "150");
+  const payment = await xkassaPayment(page.request, paymentId);
+  const topupId = payment.metadata.topup_id;
+  const checkoutUrl = page.url();
+  await page.goBack();
+  await expect(page).toHaveURL(origins.store + "/topups/" + topupId);
+  const resume = page.getByRole("link", { name: "Продолжить оплату" });
+  await expect(resume).toHaveAttribute("href", checkoutUrl);
+  await money(page.getByTestId("payment-credited"), 0);
+  await resume.click();
+  await expect(page).toHaveURL(checkoutUrl);
+  await expect(page.getByTestId("checkout-payment-id")).toHaveText(paymentId);
+  await uiPay(page, "cancel");
+  await page.request.post("/api/auth/logout", { headers: { Origin: origins.store } });
+  await page.getByRole("link", { name: "Вернуться в Нейрослоп" }).click();
+  await expect(page).toHaveURL(url => url.origin === origins.store && url.pathname === "/login" &&
+    url.searchParams.get("next") === "/topups/" + topupId);
+  await page.getByLabel("Электронная почта").fill(account.email);
+  await secretAction("Не удалось ввести пароль тестового аккаунта", () =>
+    page.getByLabel("Пароль", { exact: true }).fill(account.password));
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page).toHaveURL(origins.store + "/topups/" + topupId);
+  await expect(page.getByTestId("payment-status")).toContainText(/отмен[её]н/i);
+  expect((await xkassaPayments(page.request)).filter(p => p.metadata.topup_id === topupId)
+    .map(p => p.id)).toEqual([paymentId]);
+  expect((await history(page.request)).filter(row => row.kind === "topup").map(row => row.id))
+    .toEqual([topupId]);
+  expect(Number((await wallet(page.request)).available_rub)).toBe(0);
 });

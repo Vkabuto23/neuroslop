@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from uuid import uuid4
 
+import httpx
 import pytest
 import sqlite3
 from fastapi.testclient import TestClient
@@ -246,3 +247,58 @@ def test_a52_official_profile_validates_test_store_before_post(stand, confirmed)
         row = topup(c)
         assert row["operator_name"] == "ЮKassa"
         assert ("POST", "/v3/payments") in stand[2].calls if confirmed else ("POST", "/v3/payments") not in stand[2].calls
+
+
+@pytest.mark.parametrize("bad_confirmation", ["missing", "api_address", "wrong_host", "wrong_id"])
+def test_a57_only_public_checkout_is_exposed_and_recovers_on_the_same_payment(stand, bad_confirmation):
+    settings, clock, operator = stand
+    origin = "http://localhost:8031"
+    restored = False
+
+    def gateway(request):
+        response = operator(request)
+        path = request.url.path
+        has_payment = (request.method == "POST" and path == "/v3/payments") or path.startswith("/v3/payments/")
+        if response.status_code != 200 or not has_payment:
+            return response
+        payment = response.json()
+        checkout_path = "/checkout/" + payment["id"]
+        address = origin + checkout_path
+        if not restored:
+            address = {
+                "missing": None,
+                "api_address": "http://xkassa:8000" + checkout_path,
+                "wrong_host": "http://localhost:8032" + checkout_path,
+                "wrong_id": origin + "/checkout/" + str(uuid4()),
+            }[bad_confirmation]
+        payment["confirmation"]["confirmation_url"] = address
+        return httpx.Response(200, json=payment)
+
+    app = new_app((settings, clock, gateway), xkassa_public_url=origin)
+    with TestClient(app) as c:
+        user, _ = signup(c)
+        saved = topup(c, key="same-checkout-attempt")
+        payment_id = saved["provider_id"]
+        assert saved["status"] == "checking" and saved["confirmation_url"] is None
+        assert c.get("/api/me").json()["available_rub"] == "0.00"
+        assert topup(c, key="same-checkout-attempt")["id"] == saved["id"]
+
+        restored = True
+        request_reconcile(c)
+        path = "/api/topups/" + saved["id"]
+
+        def reopenable():
+            row = c.get(path).json()
+            return row if row["confirmation_url"] else None
+
+        ready = until(reopenable)
+        assert ready["confirmation_url"] == origin + "/checkout/" + payment_id
+        assert ready["id"] == saved["id"] and ready["status"] == "pending"
+        assert operator.calls.count(("POST", "/v3/payments")) == 1
+        assert ledger(c, user) == []
+
+        # A saved link from an obsolete origin cannot be offered to the browser either.
+        with app.state.neuroslop.db.connect(write=True) as conn:
+            conn.execute("UPDATE topups SET confirmation_url=? WHERE id=?",
+                         ("http://localhost:8001/checkout/" + payment_id, saved["id"]))
+        assert c.get(path).json()["confirmation_url"] is None

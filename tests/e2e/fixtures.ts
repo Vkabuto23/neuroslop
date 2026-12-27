@@ -32,7 +32,7 @@ type Payment = {
   id: string;
   status: string;
   metadata: { topup_id: string };
-  confirmation?: { return_url?: string };
+  confirmation?: { confirmation_url?: string; return_url?: string };
   cancellation_details?: { reason: string };
 };
 
@@ -278,7 +278,7 @@ export function rows(page: Page, kind: "topup" | "order", id?: string) {
 export async function uiCheckout(page: Page, amount: string) {
   await page.goto("/topups/new");
   await page.getByLabel("Сумма пополнения, ₽").fill(amount);
-  await page.getByRole("button", { name: "Перейти к оплате" }).click();
+  await page.getByRole("button", { name: "Перейти в X кассу", exact: true }).click();
   await expect(page).toHaveURL(url => url.origin === origins.xkassa &&
     /^\/checkout\/[^/]+$/.test(url.pathname));
   return new URL(page.url()).pathname.split("/").pop()!;
@@ -321,7 +321,7 @@ export async function chatForm(page: Page, model: string, limit: string, content
   await expect(modelInput).toBeEnabled();
   await expect(modelInput).toHaveValue(model);
   await page.getByLabel("Лимит на запрос, ₽").fill(limit);
-  await page.getByLabel("Сообщение").fill(content);
+  await page.getByRole("textbox", { name: "Сообщение", exact: true }).fill(content);
 }
 
 export async function sendChat(page: Page): Promise<Order> {
@@ -330,7 +330,7 @@ export async function sendChat(page: Page): Promise<Order> {
     return url.origin === origins.store && url.pathname === "/api/chat" &&
       response.request().method() === "POST";
   });
-  await page.getByRole("button", { name: "Отправить в демо" }).click();
+  await page.getByRole("button", { name: "Отправить", exact: true }).click();
   const decoded = await (await submitted).json();
   const order: Order = decoded.order ?? decoded;
   expect(Boolean(order.id), "чат вернул ID заказа").toBe(true);

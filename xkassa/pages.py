@@ -5,8 +5,11 @@ import sqlite3
 from html import escape
 
 
-def _layout(title: str, main: str, *, script: str = "") -> str:
+def _layout(title: str, main: str, *, script: str = "", gateway: bool = False) -> str:
     scripts = f'<script src="{script}" defer></script>' if script else ""
+    brand = '<span class="brand"><span class="mark" aria-hidden="true">X</span> X касса</span>'
+    if not gateway:
+        brand = '<a href="/" class="brand"><span class="mark" aria-hidden="true">X</span> X касса</a>'
     return f"""<!doctype html>
 <html lang="ru">
 <head>
@@ -16,11 +19,11 @@ def _layout(title: str, main: str, *, script: str = "") -> str:
   <link rel="stylesheet" href="/assets/styles.css">
   {scripts}
 </head>
-<body>
+<body{' class="gateway"' if gateway else ''}>
   <header class="masthead">
     <div class="frame masthead-inner">
-      <a href="/" class="brand"><span class="mark" aria-hidden="true">X</span> X касса</a>
-      <span class="mode">Демонстрационный режим</span>
+      {brand}
+      <span class="mode">{'Тестовая оплата' if gateway else 'Демонстрационный режим'}</span>
     </div>
   </header>
   <main class="frame">{main}</main>
@@ -38,7 +41,7 @@ def _summary(row: sqlite3.Row) -> str:
     payment_id = escape(row["id"])
     topup = json.loads(row["metadata"]).get("topup_id")
     topup_display = (
-        f'<dt>Заявка Нейрослопа</dt><dd>{escape(topup)}</dd>'
+        f'<dt>Заявка Нейрослопа</dt><dd data-testid="checkout-topup-id">{escape(topup)}</dd>'
         if isinstance(topup, str)
         else ""
     )
@@ -48,7 +51,7 @@ def _summary(row: sqlite3.Row) -> str:
       <p class="amount">{_money(row['amount_minor'])}</p>
       <p class="summary-title">Пополнение тестового баланса</p>
       <dl>
-        <dt>Платёж</dt><dd>{payment_id}</dd>
+        <dt>Платёж</dt><dd data-testid="checkout-payment-id">{payment_id}</dd>
         {topup_display}
       </dl>
     </aside>"""
@@ -56,6 +59,7 @@ def _summary(row: sqlite3.Row) -> str:
 
 def checkout(row: sqlite3.Row, message: str | None = None) -> str:
     pid = escape(row["id"])
+    return_link = escape(row["return_url"], quote=True)
     if row["status"] != "pending":
         paid = row["status"] == "succeeded"
         title = "Оплата прошла" if paid else "Платёж отменён"
@@ -65,7 +69,6 @@ def checkout(row: sqlite3.Row, message: str | None = None) -> str:
             description = "Недостаточно средств на тестовой карте. Для оплаты создайте новое пополнение."
         else:
             description = "Оплату по этой заявке отменили. Деньги не списаны."
-        return_link = escape(row["return_url"], quote=True)
         result = f"""
         <section class="panel receipt" aria-labelledby="outcome">
           <p class="outcome {'successful' if paid else 'declined'}">{'Подтверждён' if paid else 'Отменён'}</p>
@@ -73,7 +76,7 @@ def checkout(row: sqlite3.Row, message: str | None = None) -> str:
           <p class="muted">{description}</p>
           <a class="button primary" href="{return_link}">Вернуться в Нейрослоп</a>
         </section>"""
-        return _layout(title, f'<div class="checkout-grid">{_summary(row)}{result}</div>')
+        return _layout(title, f'<div class="checkout-grid">{_summary(row)}{result}</div>', gateway=True)
 
     error = f'<p class="problem" role="alert">{escape(message)}</p>' if message else ""
     heading = "Оплатить пополнение"
@@ -117,10 +120,11 @@ def checkout(row: sqlite3.Row, message: str | None = None) -> str:
             formnovalidate>Отменить платёж</button>
         </div>
       </form>
+      <a class="leave-checkout" href="{return_link}">Вернуться к заявке</a>
     </section>"""
     return _layout(
         heading, f'<div class="checkout-grid">{_summary(row)}{form}</div>',
-        script="/assets/checkout.js",
+        script="/assets/checkout.js", gateway=True,
     )
 
 

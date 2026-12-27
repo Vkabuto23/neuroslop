@@ -34,6 +34,7 @@ services:
       NEUROSLOP_PAYMENTS_SHOP_ID: ${NEUROSLOP_PAYMENTS_SHOP_ID:-demo-shop}
       NEUROSLOP_YOOKASSA_SECRET_FILE: /run/neuroslop/yookassa.key
       NEUROSLOP_XKASSA_API_URL: http://xkassa:8000/v3
+      XKASSA_PUBLIC_URL: ${XKASSA_PUBLIC_URL:-http://localhost:${XKASSA_PORT:-8001}}
     ports:
       - "127.0.0.1:${NEUROSLOP_PORT:-8000}:8000"
     volumes:
@@ -51,7 +52,7 @@ services:
       XKASSA_DB: /data/xkassa.sqlite3
       XKASSA_SHOP_ID: demo-shop
       XKASSA_SECRET: demo-secret
-      XKASSA_PUBLIC_URL: http://localhost:${XKASSA_PORT:-8001}
+      XKASSA_PUBLIC_URL: ${XKASSA_PUBLIC_URL:-http://localhost:${XKASSA_PORT:-8001}}
       XKASSA_WEBHOOK_URL: http://neuroslop:8000/webhooks/payments
       XKASSA_DEMO_CONTROLS: "1"
     ports:

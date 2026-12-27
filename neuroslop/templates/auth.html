@@ -3,17 +3,16 @@
 {% block main %}
 <div class="auth-layout">
   <section class="auth-hero" aria-labelledby="auth-hero-title">
-    <span class="environment environment-dark">Локальный демостенд</span>
     <div>
-      <h2 id="auth-hero-title">Один ключ.<br><span>Разные модели.</span></h2>
-      <p>Платите за токены и смотрите, из чего сложилась сумма.</p>
+      <h2 id="auth-hero-title">Чат с моделями.<br><span>Один API.</span></h2>
+      <p>Выбирайте модель, задавайте лимит и отслеживайте расходы по каждому запросу.</p>
     </div>
     <div class="token-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   </section>
   <section class="auth-pane" aria-labelledby="auth-title">
     <div class="auth-panel">
       <h1 id="auth-title">{{ 'Создать аккаунт' if page == 'register' else 'Войти в кабинет' }}</h1>
-      <p class="subtle">{{ 'Баланс пополняется тестовыми рублями.' if page == 'register' else 'Баланс, модели и история запросов.' }}</p>
+      <p class="subtle">Модели, чат и расходы по запросам в одном кабинете.</p>
       <form id="auth-form" class="form-stack" method="post">
         <div class="field">
           <label for="auth-email">Электронная почта</label>
@@ -27,8 +26,8 @@
         <button class="button button-primary full-width" type="submit">{{ 'Зарегистрироваться' if page == 'register' else 'Войти' }}</button>
       </form>
       <p class="auth-switch">
-        {% if page == 'register' %}Уже есть аккаунт? <a href="/login">Войти</a>
-        {% else %}Впервые здесь? <a href="/register">Создать аккаунт</a>{% endif %}
+        {% if page == 'register' %}Уже есть аккаунт? <a id="auth-switch-link" href="/login">Войти</a>
+        {% else %}Впервые здесь? <a id="auth-switch-link" href="/register">Создать аккаунт</a>{% endif %}
       </p>
     </div>
   </section>

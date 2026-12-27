@@ -26,11 +26,12 @@
     <div id="payment-source-row" hidden><dt>Источник зачисления</dt><dd id="payment-source"></dd></div>
   </dl>
   <p id="payment-note" class="subtle" hidden></p>
+  <p id="checkout-origin" class="subtle" hidden></p>
   <p id="payment-error" class="notice notice-error" data-testid="operation-error" role="alert" hidden></p>
 </section>
 <div class="page-actions">
   <button id="check-payment" type="button" class="button button-secondary">Проверить статус</button>
-  <a id="open-checkout" class="button button-primary" hidden>Продолжить оплату</a>
+  <a id="open-checkout" class="button button-primary" referrerpolicy="no-referrer" hidden>Продолжить оплату <span aria-hidden="true">↗</span></a>
   <a class="button button-quiet" href="/operations">Вернуться в историю</a>
 </div>
 {% endblock %}
