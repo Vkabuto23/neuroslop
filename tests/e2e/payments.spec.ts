@@ -85,6 +85,9 @@ for (const variant of [
     }
     await returnToStore(page);
     await expect(page.getByTestId("payment-status")).toContainText(/отмен[её]н|отклон/i);
+    await expect(page.getByText(variant.type === "cancel"
+      ? "Платёж отменён на форме X кассы."
+      : "Недостаточно средств на карте.", { exact: true })).toBeVisible();
     await money(page.getByTestId("payment-credited"), 0);
     await page.goto("/operations");
     await shownWallet(page, 0, 0, 0);

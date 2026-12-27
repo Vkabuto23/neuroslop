@@ -139,16 +139,39 @@ def test_a25_atomic_rollback_between_posting_and_wallet(client, stand):
     assert webhook(client, pid).status_code == 200 and len(ledger(client, uid)) == 1
 
 
-def test_a26_committed_credit_survives_lost_ack_and_repeat(client, stand):
+@pytest.mark.parametrize("amount", ["1.00", "10.00", "1000.00"])
+def test_a26_committed_credit_survives_lost_ack_and_repeat(client, stand, monkeypatch, amount):
     uid, _ = signup(client)
-    a = topup(client)
+    a = topup(client, amount)
     pid = a["provider_id"]
     stand[2].settle(pid)
     payments = client.app.state.neuroslop.payments
-    assert payments.apply_verified(pid, stand[2].payments[pid], "reconcile")
+    verify_and_post = payments.webhook
+
+    async def lose_ack(data):
+        await verify_and_post(data)
+        raise ConnectionResetError("Fixture lost the response after commit")
+
+    with monkeypatch.context() as boundary:
+        boundary.setattr(payments, "webhook", lose_ack)
+        with pytest.raises(ConnectionResetError, match="after commit"):
+            webhook(client, pid)
+
+    assert client.get("/api/me").json()["available_rub"] == amount
+    committed = ledger(client, uid)
+    assert [row["source"] for row in committed] == ["webhook"]
+    prior_run = payments.diagnostics().get("run_id")
+    request_reconcile(client)
     assert webhook(client, pid).status_code == 200
     assert webhook(client, pid).status_code == 200
-    assert [r["source"] for r in ledger(client, uid)] == ["reconcile"]
+
+    def finished_sweep():
+        sweep = payments.diagnostics()
+        return sweep.get("run_id") != prior_run and sweep["pages"] > 0 and sweep["pending"] == 0
+
+    until(finished_sweep)
+    assert ledger(client, uid) == committed
+    assert client.get("/api/me").json()["available_rub"] == amount
 
 
 def test_a27_partial_list_never_advances_checkpoint(client, stand):

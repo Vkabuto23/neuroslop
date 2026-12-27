@@ -113,7 +113,11 @@ function trackPayment(user) {
       writeText(description, "Деньги уже доступны на тестовом балансе.");
       message(byId("payment-note"), "");
     } else {
-      writeText(description, payment.reason || (payment.status === "canceled" ? "Платёж отменён." : "Операция требует проверки."));
+      const merchantCancellation = payment.status === "canceled" && payment.reason_code === "canceled_by_merchant";
+      const reason = merchantCancellation
+        ? (name === "X касса" ? "Платёж отменён на форме X кассы." : "Магазин отменил платёж.")
+        : payment.reason;
+      writeText(description, reason || (payment.status === "canceled" ? "Платёж отменён." : "Операция требует проверки."));
       message(byId("payment-note"), "");
     }
     message(byId("payment-error"), "");
